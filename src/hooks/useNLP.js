@@ -90,8 +90,8 @@ export function useNLP() {
     let avgScore = 0;
     if (recentSentiments.length > 0) {
       avgScore = recentSentiments.reduce((sum, s) => sum + s.comparative, 0) / recentSentiments.length;
-      if (avgScore >= 0.3) overallSentiment = 'Positive';
-      else if (avgScore <= -0.3) overallSentiment = 'Negative';
+      if (avgScore >= 0.1) overallSentiment = 'Positive';
+      else if (avgScore <= -0.1) overallSentiment = 'Negative';
       else overallSentiment = 'Neutral';
     }
 
@@ -239,7 +239,7 @@ export function useNLP() {
       sentimentVolatility: sentimentVolatility || { volatility: 0, trend: 'stable', sparkline: [] },
       emotionHistory: [...emotionHistory],
       emotionCounts: emotionCounts || {},
-      dominantEmotion: dominantEmotion ? { emotion: dominantEmotion[0], count: dominantEmotion[1] } : { emotion: 'Neutral', count: 0 },
+      dominantEmotion: latestEmotion || { emotion: 'Neutral', emoji: '😐', confidence: 0 },
       topicDistribution: topicDistribution || [],
       dominantTopic: dominantTopic || { topic: 'General', count: 0, percentage: 0 },
       healthScore: healthScore || 100,
