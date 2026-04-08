@@ -12,7 +12,6 @@ export default function Sidebar({
   uploadedFile,
   onFileUpload,
   onNewChat,
-  onResetProfile,
   nlpStats,
   ollamaModel,
   onModelChange,

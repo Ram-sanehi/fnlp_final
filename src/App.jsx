@@ -8,6 +8,7 @@ import { useConversation } from './hooks/useConversation';
 import { useNLP } from './hooks/useNLP';
 import { extractFileText } from './utils/extractFileText';
 import { analyzeMessageEnhanced } from './utils/nlpEngineEnhanced';
+import { detectIntentEnhanced, detectSarcasm, calculateUrgencyScore, calculateKeywordSaliency } from './utils/nlpAdvanced';
 
 // Storage keys
 const PROFILE_STORAGE_KEY = 'chatbot_user_profile';
@@ -112,13 +113,6 @@ function App() {
     setShowSetup(false);
   }, []);
 
-  // Reset user profile
-  const resetUserProfile = useCallback(() => {
-    localStorage.removeItem(PROFILE_STORAGE_KEY);
-    setUserProfile(null);
-    setShowSetup(true);
-  }, []);
-
   // Handle file upload
   const handleFileUpload = useCallback(async (file) => {
     try {
@@ -157,7 +151,8 @@ function App() {
     // STEP 1: Run NLP analysis first to get results for display
     let nlpResult = null;
     try {
-      nlpResult = analyzeMessageEnhanced(content);
+      // Use the hook's analyzeMessage to populate nlpStats
+      nlpResult = analyzeMessage(content, timestamp);
       console.log('NLP analysis result:', nlpResult);
     } catch (nlpErr) {
       console.error('NLP analysis failed (non-critical):', nlpErr);
@@ -221,9 +216,23 @@ function App() {
         return { error: 'No content to analyze' };
       }
 
+      // Run basic NLP analysis
       const nlpResult = analyzeMessageEnhanced(combinedText);
+
+      // Run enhanced analysis from nlpAdvanced
+      const enhancedIntent = detectIntentEnhanced(combinedText, {});
+      const sarcasmResult = detectSarcasm(combinedText, nlpResult.sentiment);
+      const urgencyScore = calculateUrgencyScore(nlpResult.emotion, enhancedIntent, combinedText);
+
+      // Calculate keyword saliency
+      const keywordSaliency = calculateKeywordSaliency(nlpResult.keywords || [], combinedText);
+
       return {
         ...nlpResult,
+        enhancedIntent,
+        sarcasmResult,
+        urgency: urgencyScore,
+        keywordSaliency,
         hasDocument: !!uploadedFile,
         documentName: uploadedFile?.name,
         messageCount: userMessages.length
@@ -232,18 +241,14 @@ function App() {
       console.error('Analysis failed:', err);
       return { error: err.message };
     }
-  }, [messages, fileContent, uploadedFile, analyzeMessage]);
+  }, [messages, fileContent, uploadedFile]);
 
-  // Handle setup completion
-  const handleSetupComplete = useCallback((profile) => {
-    saveUserProfile(profile);
-  }, [saveUserProfile]);
 
   return (
     <div className="flex h-screen bg-chat-bg overflow-hidden">
       {/* Setup Modal */}
       {showSetup && (
-        <UserSetupModal onComplete={handleSetupComplete} />
+        <UserSetupModal onComplete={saveUserProfile} />
       )}
 
       {/* Left Sidebar */}
@@ -254,7 +259,6 @@ function App() {
         uploadedFile={uploadedFile}
         onFileUpload={handleFileUpload}
         onNewChat={handleNewChat}
-        onResetProfile={resetUserProfile}
         nlpStats={nlpStats}
         ollamaModel={ollamaModel}
         onModelChange={setOllamaModel}

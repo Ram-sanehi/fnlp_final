@@ -133,23 +133,42 @@ export function extractEntities(text) {
   // Parse text with compromise NLP engine
   const doc = nlp(text);
 
+  // Blacklist of words/phrases that should not be extracted as entities
+  const ENTITY_BLACKLIST = new Set([
+    // Violent/harmful words
+    'kill', 'kills', 'killing', 'murder', 'murdering', 'hit', 'hitting', 'attack', 'attacking',
+    'hurt', 'hurting', 'injury', 'injured', 'death', 'died', 'die', 'dying', 'dead', 'destroy',
+    'destroyed', 'destroying', 'violence', 'violent', 'shoot', 'shooting', 'shot', 'stab', 'stabbing',
+    'bomb', 'bombing', 'crash', 'crashing', 'accident', 'accident', 'harm', 'harming',
+    // Profanity (common examples)
+    'shit', 'crap', 'damn', 'hell', 'ass', 'bitch', 'bastard', 'fuck', 'fucking',
+    // Generic/unhelpful entities
+    'thing', 'stuff', 'thing', 'something', 'anything', 'nothing', 'everything'
+  ]);
+
   // Helper to clean extracted entities (remove trailing punctuation)
   const cleanEntity = (str) => str.replace(/[.,!?;:]+$/, '').trim();
+
+  // Helper to check if entity is in blacklist
+  const isBlacklisted = (entity) => {
+    const lower = entity.toLowerCase();
+    return ENTITY_BLACKLIST.has(lower) || /^(kill|die|hurt|attack|harm|hate)/i.test(lower);
+  };
 
   // Extract people names using compromise's #Person matcher
   const people = doc.match('#Person').out('array')
     .map(cleanEntity)
-    .filter(name => name.length > 1);
+    .filter(name => name.length > 1 && !isBlacklisted(name));
 
   // Extract places using compromise's #Place matcher
   const places = doc.match('#Place').out('array')
     .map(cleanEntity)
-    .filter(place => place.length > 1);
+    .filter(place => place.length > 1 && !isBlacklisted(place));
 
   // Extract organizations using compromise's #Organization matcher
   const organizations = doc.match('#Organization').out('array')
     .map(cleanEntity)
-    .filter(org => org.length > 1);
+    .filter(org => org.length > 1 && !isBlacklisted(org));
 
   // Also try to extract proper nouns as potential entities (fallback)
   const properNouns = doc.match('#ProperNoun').out('array')
@@ -162,6 +181,7 @@ export function extractEntities(text) {
     .filter(topic => {
       const lower = topic.toLowerCase();
       return topic.length > 2 &&
+             !isBlacklisted(topic) &&
              !['i', 'you', 'we', 'they', 'it', 'thing', 'things', 'time', 'way', 'day', 'year', 'people', 'man', 'woman'].includes(lower);
     })
     .slice(0, 15);
@@ -185,8 +205,28 @@ export function extractKeywords(text) {
   // Parse text with compromise
   const doc = nlp(text);
 
+  // Blacklist of keywords that should not be extracted
+  const KEYWORD_BLACKLIST = new Set([
+    // Violent/harmful words
+    'kill', 'killing', 'murder', 'murdering', 'hit', 'hitting', 'attack', 'attacking',
+    'hurt', 'hurting', 'injury', 'injured', 'death', 'died', 'die', 'dying', 'dead',
+    'destroy', 'destroyed', 'destroying', 'violence', 'violent', 'shoot', 'shooting', 'shot',
+    'stab', 'stabbing', 'bomb', 'bombing', 'crash', 'crashing', 'accident', 'harm', 'harming',
+    'rape', 'sexual', 'abuse', 'abused', 'assault', 'torture', 'torture',
+    // Profanity
+    'shit', 'crap', 'damn', 'hell', 'ass', 'bitch', 'bastard', 'fuck', 'fucking',
+    'asshole', 'motherfucker', 'bullshit', 'piss', 'cock', 'pussy',
+    // Unwanted keywords
+    'thing', 'things', 'stuff', 'something', 'anything', 'nothing', 'everything'
+  ]);
+
   // Helper to clean keywords
   const cleanKeyword = (str) => str.replace(/[.,!?;:]+$/, '').trim().toLowerCase();
+
+  // Helper to check if keyword is blacklisted
+  const isKeywordBlacklisted = (keyword) => {
+    return KEYWORD_BLACKLIST.has(keyword) || /^(kill|die|hurt|attack|harm|hate|abuse|violence)/i.test(keyword);
+  };
 
   // Extract noun phrases - multi-word noun constructions
   const nounPhrases = doc.match('#NounPhrase')
@@ -196,6 +236,7 @@ export function extractKeywords(text) {
       const words = phrase.split(/\s+/);
       return phrase.length > 3 &&
              words.length <= 4 &&
+             !isKeywordBlacklisted(phrase) &&
              !['the', 'a', 'an', 'this', 'that', 'some', 'any', 'all', 'it', 'is', 'are', 'was', 'were'].includes(phrase);
     });
 
@@ -207,6 +248,7 @@ export function extractKeywords(text) {
       const words = n.split(/\s+/);
       return n.length > 3 &&
              words.length <= 2 &&
+             !isKeywordBlacklisted(n) &&
              !['time', 'way', 'day', 'year', 'people', 'man', 'woman', 'thing', 'things', 'stuff', 'lot', 'kind', 'sort'].includes(n);
     });
 
@@ -214,13 +256,17 @@ export function extractKeywords(text) {
   const verbs = doc.match('#Verb')
     .out('array')
     .map(cleanKeyword)
-    .filter(v => v.length > 3 && !['is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might', 'must', 'can'].includes(v));
+    .filter(v => v.length > 3 &&
+             !isKeywordBlacklisted(v) &&
+             !['is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might', 'must', 'can'].includes(v));
 
   // Extract adjectives for additional context
   const adjectives = doc.match('#Adjective')
     .out('array')
     .map(cleanKeyword)
-    .filter(adj => adj.length > 3 && !['good', 'bad', 'new', 'old', 'first', 'last', 'long', 'little', 'great', 'own'].includes(adj));
+    .filter(adj => adj.length > 3 &&
+            !isKeywordBlacklisted(adj) &&
+            !['good', 'bad', 'new', 'old', 'first', 'last', 'long', 'little', 'great', 'own'].includes(adj));
 
   // Combine all keywords, prioritizing noun phrases, then nouns, then verbs
   const allKeywords = [...new Set([...nounPhrases, ...importantNouns, ...verbs, ...adjectives])];

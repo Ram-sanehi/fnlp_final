@@ -60,7 +60,9 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
       Surprise: '😮',
       Sadness: '😢',
       Disgust: '🤢',
-      Neutral: '😐'
+      Neutral: '😐',
+      Trust: '🤝',
+      Anticipation: '👀'
     };
     return emojis[emotion] || '😐';
   };
@@ -92,10 +94,10 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
   } = nlpStats || {};
 
   const allEntities = [
-    ...entities?.people.map(e => ({ ...e, type: 'Person' })) || [],
-    ...entities?.places.map(e => ({ ...e, type: 'Place' })) || [],
-    ...entities?.organizations.map(e => ({ ...e, type: 'Organization' })) || [],
-    ...entities?.topics.map(e => ({ ...e, type: 'Topic' })) || []
+    ...(entities?.people || []).map(e => ({ value: e, type: 'Person' })),
+    ...(entities?.places || []).map(e => ({ value: e, type: 'Place' })),
+    ...(entities?.organizations || []).map(e => ({ value: e, type: 'Organization' })),
+    ...(entities?.topics || []).map(e => ({ value: e, type: 'Topic' }))
   ];
 
   const handleSummarize = useCallback(async () => {
@@ -150,10 +152,10 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
             className={`${trendColor} transition-colors`}
           />
         </svg>
-        <span className={`text-xs ${trendColor.replace('stroke-', 'text-')}`}>
-          {sentimentVolatility.trend === 'improving' && '↗ Improving'}
-          {sentimentVolatility.trend === 'declining' && '↘ Declining'}
-          {sentimentVolatility.trend === 'stable' && '→ Stable'}
+        <span className={`text-xs ${trendColor?.replace('stroke-', 'text-') || 'text-gray-400'}`}>
+          {sentimentVolatility?.trend === 'improving' && '↗ Improving'}
+          {sentimentVolatility?.trend === 'declining' && '↘ Declining'}
+          {sentimentVolatility?.trend === 'stable' && '→ Stable'}
         </span>
       </div>
     );
@@ -510,10 +512,10 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
             <div className="border-t border-gray-700 pt-2 mt-2">
               <div className="text-xs text-gray-400 mb-2">Urgency Score</div>
               <div className="flex items-center gap-2">
-                <div className={`text-lg font-bold ${urgency.color.replace('bg-', 'text-')}`}>
+                <div className={`text-lg font-bold ${urgency.color?.replace('bg-', 'text-') || 'text-green-400'}`}>
                   {urgency.score}/10
                 </div>
-                <span className={`text-xs px-2 py-0.5 rounded ${urgency.color} text-white`}>
+                <span className={`text-xs px-2 py-0.5 rounded ${urgency.color || 'bg-green-600'} text-white`}>
                   {urgency.level}
                 </span>
               </div>
@@ -545,7 +547,7 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
                 </span>
                 <div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden">
                   <div
-                    className={`h-full ${getTopicColor(topic).replace('bg-', 'bg-opacity-80 bg-')}`}
+                    className={`h-full ${(getTopicColor(topic) || 'bg-gray-500').replace('bg-', 'bg-opacity-80 bg-')}`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
@@ -626,7 +628,7 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
             ) : allEntities.length > 0 ? (
               <div className="space-y-2">
                 {allEntities.map((entity, idx) => (
-                  <div key={`${entity.type}-${entity}-${idx}`} className="flex items-center gap-2 text-sm">
+                  <div key={`${entity.type}-${entity.value}-${idx}`} className="flex items-center gap-2 text-sm">
                     <span className={`text-xs px-1.5 py-0.5 rounded ${
                       entity.type === 'Person' ? 'bg-amber-900/50 text-amber-400' :
                       entity.type === 'Place' ? 'bg-blue-900/50 text-blue-400' :
@@ -635,7 +637,7 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
                     }`}>
                       {entity.type}
                     </span>
-                    <span className="text-gray-300">{entity}</span>
+                    <span className="text-gray-300">{entity.value}</span>
                   </div>
                 ))}
               </div>
@@ -822,11 +824,11 @@ export default function NLPInsightsPanel({ nlpStats, messages, ollamaModel, onAn
 
           {/* Health Score Gauge */}
           <div className="flex items-center gap-3">
-            <div className={`text-2xl font-bold ${health.healthColor.replace('bg-', 'text-')}`}>
-              {health.healthScore}/100
+            <div className={`text-2xl font-bold ${health?.healthColor?.replace('bg-', 'text-') || 'text-yellow-400'}`}>
+              {health?.healthScore || 0}/100
             </div>
-            <span className={`text-xs px-2 py-1 rounded ${health.healthColor} text-white`}>
-              {health.healthLevel}
+            <span className={`text-xs px-2 py-1 rounded ${health?.healthColor || 'bg-yellow-600'} text-white`}>
+              {health?.healthLevel || 'Moderate'}
             </span>
           </div>
 

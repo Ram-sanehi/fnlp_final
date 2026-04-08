@@ -17,19 +17,22 @@ export { detectIntent, analyzeSentiment, extractEntities, extractKeywords, analy
 // ============================================================================
 
 const EMOTION_KEYWORDS = {
-  'Joy': ['happy', 'joy', 'excited', 'great', 'wonderful', 'amazing', 'fantastic', 'excellent', 'brilliant', 'delighted', 'pleased', 'thrilled', 'love', 'thankful', 'grateful', 'yay', 'awesome', 'fun', 'enjoy', 'celebrate'],
-  'Anger': ['angry', 'mad', 'furious', 'outraged', 'irate', 'annoyed', 'frustrated', 'infuriated', 'hate', 'loathe', 'despise', 'resent', 'hostile', 'rage'],
-  'Fear': ['scared', 'afraid', 'fear', 'frightened', 'terrified', 'horrified', 'panicked', 'alarmed', 'worried', 'anxious', 'nervous', 'apprehensive', 'terror', 'panic'],
-  'Surprise': ['surprised', 'shocked', 'astonished', 'amazed', 'astounded', 'stunned', 'wow', 'omg', 'unbelievable', 'incredible', 'unexpected', 'whoa'],
-  'Sadness': ['sad', 'unhappy', 'depressed', 'miserable', 'gloomy', 'down', 'blue', 'heartbroken', 'devastated', 'crushed', 'disappointed', 'upset', 'tear', 'cry', 'grief', 'sorrow', 'lonely', 'hopeless'],
-  'Disgust': ['disgusted', 'gross', 'revolted', 'repulsed', 'nauseated', 'sick', 'vomit', 'eww', 'yuck', 'disgusting', 'repulsive', 'offensive'],
-  'Neutral': ['okay', 'fine', 'alright', 'whatever', 'meh', 'normal', 'average', 'typical', 'usual']
+  'Joy': ['happy', 'joy', 'excited', 'great', 'wonderful', 'amazing', 'fantastic', 'excellent', 'brilliant', 'delighted', 'pleased', 'thrilled', 'love', 'thankful', 'grateful', 'yay', 'awesome', 'fun', 'enjoy', 'celebrate', 'cheerful', 'blissful', 'ecstatic', 'content', 'blessed', 'lucky'],
+  'Anger': ['angry', 'mad', 'furious', 'outraged', 'irate', 'annoyed', 'frustrated', 'infuriated', 'hate', 'loathe', 'despise', 'resent', 'hostile', 'rage', 'irritated', 'resentful', 'bitter', 'aggravated'],
+  'Fear': ['scared', 'afraid', 'fear', 'frightened', 'terrified', 'horrified', 'panicked', 'alarmed', 'worried', 'anxious', 'nervous', 'apprehensive', 'terror', 'panic', 'uneasy', 'dreadful', 'concerned'],
+  'Surprise': ['surprised', 'shocked', 'astonished', 'amazed', 'astounded', 'stunned', 'wow', 'omg', 'unbelievable', 'incredible', 'unexpected', 'whoa', 'bewildered', 'startled'],
+  'Sadness': ['sad', 'unhappy', 'depressed', 'miserable', 'gloomy', 'down', 'blue', 'heartbroken', 'devastated', 'crushed', 'disappointed', 'upset', 'tear', 'cry', 'grief', 'sorrow', 'lonely', 'hopeless', 'melancholy', 'sorrowful'],
+  'Disgust': ['disgusted', 'gross', 'revolted', 'repulsed', 'nauseated', 'sick', 'vomit', 'eww', 'yuck', 'disgusting', 'repulsive', 'offensive', 'repugnant', 'abhorrent'],
+  'Trust': ['trust', 'confident', 'faith', 'believe', 'secure', 'assured', 'sure', 'certain', 'reliance', 'reliable', 'dependable'],
+  'Anticipation': ['expect', 'waiting', 'looking forward', 'excited', 'anticipate', 'promise', 'upcoming', 'soon', 'ready', 'prepared'],
+  'Neutral': ['okay', 'fine', 'alright', 'whatever', 'meh', 'normal', 'average', 'typical', 'usual', 'regular', 'standard']
 };
 
-export function detectEmotion(text) {
+export function detectEmotion(text, sentimentData = null) {
   const lowerText = text.toLowerCase();
   const scores = {};
 
+  // Keyword-based scoring
   for (const [emotion, keywords] of Object.entries(EMOTION_KEYWORDS)) {
     let score = 0;
     for (const keyword of keywords) {
@@ -39,6 +42,56 @@ export function detectEmotion(text) {
     }
     if (score > 0) {
       scores[emotion] = score;
+    }
+  }
+
+  // Sentiment-based emotion mapping for better variety
+  let sentimentScore = 0;
+  if (sentimentData && sentimentData.comparative !== undefined) {
+    sentimentScore = sentimentData.comparative;
+  }
+
+  // Sentiment-based emotion boost
+  if (sentimentScore > 0) {
+    if (sentimentScore > 1.5) {
+      scores['Joy'] = (scores['Joy'] || 0) + 3;
+      scores['Surprise'] = (scores['Surprise'] || 0) + 1;
+    } else if (sentimentScore > 0.7) {
+      scores['Trust'] = (scores['Trust'] || 0) + 2;
+      scores['Joy'] = (scores['Joy'] || 0) + 1;
+    } else if (sentimentScore > 0.2) {
+      scores['Trust'] = (scores['Trust'] || 0) + 1;
+    }
+  } else if (sentimentScore < 0) {
+    if (sentimentScore < -1.5) {
+      scores['Anger'] = (scores['Anger'] || 0) + 3;
+      scores['Disgust'] = (scores['Disgust'] || 0) + 1;
+    } else if (sentimentScore < -0.7) {
+      scores['Sadness'] = (scores['Sadness'] || 0) + 2;
+      scores['Anger'] = (scores['Anger'] || 0) + 1;
+    } else if (sentimentScore < -0.2) {
+      scores['Sadness'] = (scores['Sadness'] || 0) + 1;
+    }
+  } else if (sentimentScore === 0 && Object.keys(scores).length === 0) {
+    // No keywords or sentiment detected - could be neutral or could be procedural/factual
+    if (/\?$/.test(text.trim())) {
+      scores['Anticipation'] = 1;
+    } else {
+      scores['Neutral'] = 1;
+    }
+  }
+
+  // Question-based emotion mapping
+  if (/\?$/.test(text.trim())) {
+    scores['Anticipation'] = (scores['Anticipation'] || 0) + 1;
+  }
+
+  // Exclamation-based emotion boost
+  if (/!/.test(text.trim())) {
+    scores['Surprise'] = (scores['Surprise'] || 0) + 2;
+    if (/^(no|not|don't|doesn't|won't|can't|never|shouldn't)/i.test(lowerText)) {
+      scores['Anger'] = (scores['Anger'] || 0) + 1;
+      scores['Surprise'] = (scores['Surprise'] || 0) - 1;
     }
   }
 
@@ -54,7 +107,7 @@ export function detectEmotion(text) {
 
   const emojis = {
     'Joy': '😊', 'Anger': '😠', 'Fear': '😨', 'Surprise': '😮',
-    'Sadness': '😢', 'Disgust': '🤢', 'Neutral': '😐'
+    'Sadness': '😢', 'Disgust': '🤢', 'Neutral': '😐', 'Trust': '🤝', 'Anticipation': '👀'
   };
 
   return {
@@ -342,7 +395,7 @@ export function analyzeMessageEnhanced(text, options = {}) {
   const entities = extractEntities(text);
   const keywords = extractKeywords(text);
   const topic = classifyTopic(text);
-  const emotion = detectEmotion(text);
+  const emotion = detectEmotion(text, sentiment);
   const toxicity = detectToxicity(text);
   const readability = calculateReadability(text);
   const complexity = measureTextComplexity(text);
